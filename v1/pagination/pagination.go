@@ -126,6 +126,10 @@ func GetResult[T any](pgn Pagination, entities T) (PaginationResult, error) {
 			val.Set(val.Slice(0, val.Len()-1))
 		}
 
+		if pgn.Cursor.isBackward {
+			reverse(&val)
+		}
+
 		next, err := getCursor(pgn.Cursor.orders, entities, val.Index(val.Len()-1), false)
 		if err != nil {
 			return PaginationResult{}, err
