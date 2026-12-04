@@ -94,54 +94,34 @@ func GetResult[T any](pgn Pagination, entities T) (PaginationResult, error) {
 		return res, nil
 	}
 
-	if !pgn.Cursor.IsEmpty() && val.Len() > pgn.Limit {
+	hasMore := val.Len() > pgn.Limit
+	if hasMore {
 		val.Set(val.Slice(0, val.Len()-1))
-		if pgn.Cursor != nil && pgn.Cursor.isBackward {
-			reverse(&val)
-		}
+	}
 
-		next, err := getCursor(pgn.Cursor.orders, entities, val.Index(val.Len()-1), false)
-		if err != nil {
-			return PaginationResult{}, err
-		}
-
-		prev, err := getCursor(pgn.Cursor.orders, entities, val.Index(0), true)
-		if err != nil {
-			return PaginationResult{}, err
-		}
-
-		res.NextCursor = next.Encode()
-		res.SelfCursor = pgn.CursorEncoded
-		res.PrevCursor = prev.Encode()
-		return res, err
+	if pgn.Cursor.isBackward {
+		reverse(&val)
 	}
 
 	res.SelfCursor = pgn.CursorEncoded
-	if pgn.Cursor.IsEmpty() || pgn.Cursor.isBackward {
-		if pgn.Cursor.IsEmpty() {
-			if val.Len() <= pgn.Limit {
-				return res, nil
-			}
-
-			val.Set(val.Slice(0, val.Len()-1))
-		}
-
-		if pgn.Cursor.isBackward {
-			reverse(&val)
-		}
-
+	if (!pgn.Cursor.IsEmpty() && (pgn.Cursor.isBackward || !pgn.Cursor.isBackward && hasMore)) || (pgn.Cursor.IsEmpty() && hasMore) {
 		next, err := getCursor(pgn.Cursor.orders, entities, val.Index(val.Len()-1), false)
 		if err != nil {
 			return PaginationResult{}, err
 		}
 
 		res.NextCursor = next.Encode()
-	} else {
+	}
+
+	if !pgn.Cursor.IsEmpty() {
+		if pgn.Cursor.isBackward && !hasMore {
+			return res, nil
+		}
+
 		prev, err := getCursor(pgn.Cursor.orders, entities, val.Index(0), true)
 		if err != nil {
 			return PaginationResult{}, err
 		}
-
 		res.PrevCursor = prev.Encode()
 	}
 
